@@ -1,0 +1,18 @@
+[project]
+name = "mail-evidence-checker"
+version = "0.1.0"
+description = "Offline suspicious-mail triage: turns a saved .eml into a short evidence report"
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+dependencies = []
+
+[project.scripts]
+mail-evidence = "mail_evidence.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["mail_evidence"]

@@ -1,0 +1,168 @@
+"""Analyse a saved .eml file. Offline only: never opens links or attachments."""
+import hashlib
+import ipaddress
+import re
+from email import policy
+from email.parser import BytesParser
+from email.utils import getaddresses, parseaddr
+from html.parser import HTMLParser
+from urllib.parse import urlparse
+
+SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly", "rebrand.ly", "cutt.ly"}
+RISKY_EXT = {".exe", ".scr", ".bat", ".cmd", ".com", ".js", ".vbs", ".jar", ".msi", ".ps1", ".lnk",
+             ".iso", ".img", ".hta", ".docm", ".xlsm", ".pptm", ".zip", ".rar", ".7z"}
+DOC_EXT = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".txt", ".jpg", ".png"}
+URGENT = ["urgent", "immediately", "within 24 hours", "account will be suspended", "account suspended",
+          "verify your account", "confirm your password", "password expires", "final notice",
+          "action required", "act now", "unusual sign-in", "unusual activity"]
+URL_RE = re.compile(r"https?://[^\s<>\"')]+", re.I)
+
+
+class _Links(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = []  # (href, visible text)
+        self._href = None
+        self._text = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self._href = dict(attrs).get("href")
+            self._text = []
+
+    def handle_data(self, data):
+        if self._href is not None:
+            self._text.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self._href is not None:
+            self.links.append((self._href, "".join(self._text).strip()))
+            self._href = None
+
+
+def domain_of_addr(value):
+    addr = parseaddr(value or "")[1]
+    return addr.rsplit("@", 1)[1].lower() if "@" in addr else ""
+
+
+def host_of_url(url):
+    try:
+        return (urlparse(url).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def registrable(host):
+    """Crude last-two-labels domain. Not the public suffix list (see README limits)."""
+    parts = host.split(".")
+    return ".".join(parts[-2:]) if len(parts) >= 2 else host
+
+
+def parse_auth_results(msg):
+    out = {}
+    for h in msg.get_all("Authentication-Results", []):
+        for name in ("spf", "dkim", "dmarc"):
+            m = re.search(r"\b%s=(\w+)" % name, str(h), re.I)
+            if m and name not in out:
+                out[name] = m.group(1).lower()
+    return out
+
+
+def analyze_link(href, text):
+    notes = []
+    host = host_of_url(href)
+    if not host:
+        return notes
+    try:
+        ipaddress.ip_address(host)
+        notes.append("link goes to a raw IP address")
+    except ValueError:
+        pass
+    if host in SHORTENERS:
+        notes.append("link uses a URL shortener")
+    if host.startswith("xn--") or ".xn--" in host:
+        notes.append("link host uses punycode (possible look-alike characters)")
+    if "@" in href.split("//", 1)[-1].split("/", 1)[0]:
+        notes.append("link contains user@host trick")
+    if href.lower().startswith("http://"):
+        notes.append("link is not HTTPS")
+    shown = URL_RE.search(text or "")
+    if shown:
+        shown_host = host_of_url(shown.group(0))
+        if shown_host and registrable(shown_host) != registrable(host):
+            notes.append("visible text shows %s but link goes to %s" % (shown_host, host))
+    return notes
+
+
+def analyze_eml(raw_bytes):
+    msg = BytesParser(policy=policy.default).parsebytes(raw_bytes)
+    r = {"headers": {}, "auth": {}, "received": [], "links": [], "attachments": [], "indicators": []}
+    ind = r["indicators"]
+    for h in ("From", "To", "Reply-To", "Return-Path", "Subject", "Date", "Message-ID"):
+        r["headers"][h] = str(msg.get(h, "")) if msg.get(h) is not None else ""
+    r["received"] = [" ".join(str(x).split()) for x in msg.get_all("Received", [])]
+    r["auth"] = parse_auth_results(msg)
+
+    from_dom = domain_of_addr(r["headers"]["From"])
+    rt_dom = domain_of_addr(r["headers"]["Reply-To"])
+    ret_dom = domain_of_addr(r["headers"]["Return-Path"])
+    if rt_dom and from_dom and rt_dom != from_dom:
+        ind.append("Reply-To domain (%s) differs from From domain (%s)" % (rt_dom, from_dom))
+    if ret_dom and from_dom and ret_dom != from_dom:
+        ind.append("Return-Path domain (%s) differs from From domain (%s)" % (ret_dom, from_dom))
+    name = parseaddr(r["headers"]["From"])[0].lower()
+    for brand in ("paypal", "microsoft", "google", "amazon", "apple", "bank", "netflix"):
+        if brand in name and brand not in from_dom:
+            ind.append("display name mentions '%s' but sender domain is %s" % (brand, from_dom or "unknown"))
+            break
+    for k, v in r["auth"].items():
+        if v not in ("pass", "none"):
+            ind.append("%s result in headers is '%s'" % (k.upper(), v))
+    if not r["auth"]:
+        ind.append("no Authentication-Results header found (SPF/DKIM/DMARC unknown)")
+    if not r["headers"]["Message-ID"]:
+        ind.append("no Message-ID header")
+
+    body_text, seen = [], set()
+    for part in msg.walk():
+        ctype = part.get_content_type()
+        fname = part.get_filename()
+        if fname:
+            data = part.get_payload(decode=True) or b""
+            ext = ("." + fname.rsplit(".", 1)[1].lower()) if "." in fname else ""
+            att = {"filename": fname, "size": len(data), "sha256": hashlib.sha256(data).hexdigest(), "notes": []}
+            if ext in RISKY_EXT:
+                att["notes"].append("risky file type (%s)" % ext)
+            parts = fname.lower().split(".")
+            if len(parts) > 2 and "." + parts[-2] in DOC_EXT and "." + parts[-1] in RISKY_EXT:
+                att["notes"].append("double extension")
+            for n in att["notes"]:
+                ind.append("attachment %s: %s" % (fname, n))
+            r["attachments"].append(att)
+        elif ctype == "text/plain":
+            t = part.get_content()
+            body_text.append(t)
+            for u in URL_RE.findall(t):
+                if u not in seen:
+                    seen.add(u)
+                    r["links"].append({"url": u, "text": "", "notes": analyze_link(u, "")})
+        elif ctype == "text/html":
+            t = part.get_content()
+            body_text.append(re.sub(r"<[^>]+>", " ", t))
+            p = _Links()
+            p.feed(t)
+            for href, text in p.links:
+                if href and href.lower().startswith(("http://", "https://")) and href not in seen:
+                    seen.add(href)
+                    r["links"].append({"url": href, "text": text, "notes": analyze_link(href, text)})
+    for l in r["links"]:
+        for n in l["notes"]:
+            ind.append("link %s: %s" % (l["url"], n))
+    blob = (r["headers"]["Subject"] + " " + " ".join(body_text)).lower()
+    found = [w for w in URGENT if w in blob]
+    r["urgent_words"] = found
+    if found:
+        ind.append("urgent or pressure wording: " + ", ".join(found))
+    n = len(ind)
+    r["summary"] = "no indicators found" if n == 0 else "%d indicator%s found" % (n, "" if n == 1 else "s")
+    return r
