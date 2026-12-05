@@ -1,6 +1,6 @@
 # mail-evidence-checker
 
-Give it a saved `.eml` file. It writes a one-page Markdown report: headers, SPF/DKIM/DMARC results as written in the headers, the Received chain, every link, every attachment with its SHA-256, and a list of indicators. Python 3.8+, standard library only, fully offline.
+Give it a saved `.eml` file. It writes a one-page Markdown report: headers, SPF/DKIM/DMARC results as written in the headers, the Received chain, every link, every attachment with its SHA-256, and a list of indicators. Python 3.10+, standard library only, fully offline.
 
 > Built with AI assistance as a learning and portfolio project, extending ideas from my earlier PhishShield project. It is a triage aid, not a security product, and has not been independently audited.
 
@@ -28,7 +28,7 @@ Save a mail as `.eml` from your mail client first (in Gmail: open the mail, "Dow
 
 ## Tested
 
-`python -m unittest discover -s tests` runs 13 tests on both samples: each indicator type, the attachment hash against an independently computed SHA-256, missing headers, empty input, the CLI exit codes, and the committed reports. CI is set up for Linux, macOS and Windows with Python 3.8 and 3.12 (see the Actions tab for the current result).
+`python -m unittest discover -s tests` runs 13 tests on both samples: each indicator type, the attachment hash against an independently computed SHA-256, missing headers, empty input, the CLI exit codes, and the committed reports. CI is set up for Linux, macOS and Windows with Python 3.10 and 3.12 (see the Actions tab for the current result).
 
 ## Limits (honest list)
 
