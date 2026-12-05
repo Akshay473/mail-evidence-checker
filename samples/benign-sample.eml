@@ -1,0 +1,10 @@
+From: "Team Newsletter" <news@company.example>
+To: reader@example.test
+Subject: Monthly update
+Date: Sat, 05 Dec 2026 09:00:00 +0000
+Message-ID: <n1@company.example>
+Received: from mail.company.example by mx.example.test; Sat, 05 Dec 2026 09:00:02 +0000
+Authentication-Results: mx.example.test; spf=pass; dkim=pass; dmarc=pass
+Content-Type: text/plain; charset=utf-8
+
+Hello, here is the update. Read more at https://company.example/blog
