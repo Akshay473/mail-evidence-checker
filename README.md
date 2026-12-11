@@ -21,6 +21,7 @@ Save a mail as `.eml` from your mail client first (in Gmail: open the mail, "Dow
 - Links (from text and HTML parts): raw IP address, URL shortener, punycode host, `user@host` trick, plain HTTP, and visible link text showing a different domain than the real target.
 - Attachments: SHA-256 and size, risky file types (for example .exe, .js, .iso, macro Office files, archives) and double extensions like `invoice.pdf.exe`.
 - Pressure wording from a short fixed list ("urgent", "within 24 hours", "verify your account", and similar).
+- A body part that declares a charset Python does not know (real spam often says `unknown-8bit` or an `X-` name). The text is read as raw bytes, the run continues, and the report says so as an indicator.
 
 ## Samples
 
@@ -28,7 +29,7 @@ Save a mail as `.eml` from your mail client first (in Gmail: open the mail, "Dow
 
 ## Tested
 
-`python -m unittest discover -s tests` runs 13 tests on both samples: each indicator type, the attachment hash against an independently computed SHA-256, missing headers, empty input, the CLI exit codes, and the committed reports. CI is set up for Linux, macOS and Windows with Python 3.10 and 3.12 (see the Actions tab for the current result).
+`python -m unittest discover -s tests` runs 16 tests on both samples: each indicator type, the attachment hash against an independently computed SHA-256, missing headers, empty input, the CLI exit codes, the committed reports, and mail that declares an unusable charset (which used to stop the run with a traceback). CI is set up for Linux, macOS and Windows with Python 3.10 and 3.12 (see the Actions tab for the current result).
 
 ## Limits (honest list)
 
@@ -37,6 +38,7 @@ Save a mail as `.eml` from your mail client first (in Gmail: open the mail, "Dow
 - Domain comparison uses the last two labels (so `example.co.uk` is treated as `co.uk`), not the public suffix list.
 - No link reputation lookups, no sandboxing, no attachment content analysis, no look-alike-domain detection beyond the brand-in-display-name check and punycode.
 - Brand and wording lists are short and English only.
+- When a part declares a charset the standard library does not know, the text is decoded as UTF-8 with replacement characters, so characters can show as `?`. The indicator says which charset was declared; it does not tell you what the sender meant.
 
 ## License
 
