@@ -94,6 +94,21 @@ def analyze_link(href, text):
     return notes
 
 
+def part_text(part):
+    """Text of a part, without crashing on a charset Python does not know.
+
+    Real mail often declares charsets like unknown-8bit or an X- name. The
+    email package raises LookupError for those, which used to take the whole
+    run down. Returns (text, declared_charset_or_None).
+    """
+    charset = part.get_content_charset()
+    try:
+        return part.get_content(), None
+    except (LookupError, UnicodeDecodeError, KeyError, AssertionError):
+        data = part.get_payload(decode=True) or b""
+        return data.decode("utf-8", "replace"), charset or "unknown"
+
+
 def analyze_eml(raw_bytes):
     msg = BytesParser(policy=policy.default).parsebytes(raw_bytes)
     r = {"headers": {}, "auth": {}, "received": [], "links": [], "attachments": [], "indicators": []}
@@ -128,7 +143,11 @@ def analyze_eml(raw_bytes):
         ctype = part.get_content_type()
         fname = part.get_filename()
         if fname:
-            data = part.get_payload(decode=True) or b""
+            decoded = part.get_payload(decode=True)
+            if decoded is None:
+                ind.append("attachment %s: body could not be decoded (broken encoding)" % fname)
+                decoded = b""
+            data = decoded
             ext = ("." + fname.rsplit(".", 1)[1].lower()) if "." in fname else ""
             att = {"filename": fname, "size": len(data), "sha256": hashlib.sha256(data).hexdigest(), "notes": []}
             if ext in RISKY_EXT:
@@ -140,14 +159,18 @@ def analyze_eml(raw_bytes):
                 ind.append("attachment %s: %s" % (fname, n))
             r["attachments"].append(att)
         elif ctype == "text/plain":
-            t = part.get_content()
+            t, bad_charset = part_text(part)
+            if bad_charset:
+                ind.append("body declares an unsupported charset (%s); read as raw bytes" % bad_charset)
             body_text.append(t)
             for u in URL_RE.findall(t):
                 if u not in seen:
                     seen.add(u)
                     r["links"].append({"url": u, "text": "", "notes": analyze_link(u, "")})
         elif ctype == "text/html":
-            t = part.get_content()
+            t, bad_charset = part_text(part)
+            if bad_charset:
+                ind.append("body declares an unsupported charset (%s); read as raw bytes" % bad_charset)
             body_text.append(re.sub(r"<[^>]+>", " ", t))
             p = _Links()
             p.feed(t)

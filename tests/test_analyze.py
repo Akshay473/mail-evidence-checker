@@ -3,7 +3,7 @@ import os
 import tempfile
 import unittest
 
-from mail_evidence.analyze import analyze_eml, analyze_link, registrable
+from mail_evidence.analyze import analyze_eml, analyze_link, part_text, registrable
 from mail_evidence.cli import main
 from mail_evidence.report import build_report
 
@@ -91,6 +91,50 @@ class TestReportCli(unittest.TestCase):
         self.assertEqual(main([os.path.join(SAMPLES, "benign-sample.eml"), "--out", out]), 0)
         self.assertTrue(os.path.getsize(out) > 0)
         self.assertEqual(main(["/no/such/file.eml"]), 2)
+
+
+BAD_CHARSET_PLAIN = (
+    b"From: \"PayPal\" <service@example.com>\r\nTo: a@example.org\r\n"
+    b"Subject: test\r\nMIME-Version: 1.0\r\n"
+    b"Content-Type: text/plain; charset=unknown-8bit\r\n"
+    b"Content-Transfer-Encoding: 8bit\r\n\r\n"
+    b"Hello, verify your account within 24 hours\r\n"
+)
+
+BAD_CHARSET_HTML = (
+    b"From: a@example.com\r\nTo: b@example.org\r\nSubject: test\r\nMIME-Version: 1.0\r\n"
+    b"Content-Type: text/html; charset=X-Not-A-Real-Charset\r\n"
+    b"Content-Transfer-Encoding: 8bit\r\n\r\n"
+    b"<p>Click <a href=\"http://192.0.2.10/login\">here</a></p>\r\n"
+)
+
+
+class TestBadEncodings(unittest.TestCase):
+    def test_unknown_charset_does_not_crash(self):
+        r = analyze_eml(BAD_CHARSET_PLAIN)
+        self.assertTrue(any("unsupported charset" in i for i in r["indicators"]))
+        self.assertIn("verify your account", r["urgent_words"])
+
+    def test_unknown_charset_html_still_finds_links(self):
+        r = analyze_eml(BAD_CHARSET_HTML)
+        self.assertEqual(len(r["links"]), 1)
+        self.assertEqual(r["links"][0]["url"], "http://192.0.2.10/login")
+        self.assertTrue(any("raw IP address" in n for n in r["links"][0]["notes"]))
+
+    def test_part_text_falls_back_to_raw_bytes(self):
+        class Part:
+            def get_content_charset(self):
+                return "unknown-8bit"
+
+            def get_content(self):
+                raise LookupError("unknown encoding: unknown-8bit")
+
+            def get_payload(self, decode=False):
+                return b"plain bytes"
+
+        text, charset = part_text(Part())
+        self.assertEqual(text, "plain bytes")
+        self.assertEqual(charset, "unknown-8bit")
 
 
 if __name__ == "__main__":
