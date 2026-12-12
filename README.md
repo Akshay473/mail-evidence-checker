@@ -18,7 +18,7 @@ Save a mail as `.eml` from your mail client first (in Gmail: open the mail, "Dow
 - Reply-To or Return-Path domain different from the From domain.
 - Display name naming a well-known brand (PayPal, Microsoft, Google, Amazon, Apple, bank, Netflix) while the sender domain is different.
 - SPF, DKIM, DMARC values in the `Authentication-Results` header that are not pass/none, and a missing header.
-- Links (from text and HTML parts): raw IP address, URL shortener, punycode host, `user@host` trick, plain HTTP, and visible link text showing a different domain than the real target.
+- Links (from text and HTML parts): raw IP address, URL shortener, punycode host, `user@host` trick, plain HTTP, and visible link text showing a different domain than the real target. The visible text is compared whether it is a full URL or a bare domain written without `http://` ("paypal.com/verify"), which is how phishing mails usually show it.
 - Attachments: SHA-256 and size, risky file types (for example .exe, .js, .iso, macro Office files, archives) and double extensions like `invoice.pdf.exe`.
 - Pressure wording from a short fixed list ("urgent", "within 24 hours", "verify your account", and similar).
 - A body part that declares a charset Python does not know (real spam often says `unknown-8bit` or an `X-` name). The text is read as raw bytes, the run continues, and the report says so as an indicator.
@@ -29,7 +29,7 @@ Save a mail as `.eml` from your mail client first (in Gmail: open the mail, "Dow
 
 ## Tested
 
-`python -m unittest discover -s tests` runs 16 tests on both samples: each indicator type, the attachment hash against an independently computed SHA-256, missing headers, empty input, the CLI exit codes, the committed reports, and mail that declares an unusable charset (which used to stop the run with a traceback). CI is set up for Linux, macOS and Windows with Python 3.10 and 3.12 (see the Actions tab for the current result).
+`python -m unittest discover -s tests` runs 20 tests on both samples: each indicator type, the attachment hash against an independently computed SHA-256, missing headers, empty input, the CLI exit codes, the committed reports, mail that declares an unusable charset (which used to stop the run with a traceback), and bare-domain link text compared against the real target. CI is set up for Linux, macOS and Windows with Python 3.10 and 3.12 (see the Actions tab for the current result).
 
 ## Limits (honest list)
 
