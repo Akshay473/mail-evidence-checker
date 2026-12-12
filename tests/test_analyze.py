@@ -137,5 +137,30 @@ class TestBadEncodings(unittest.TestCase):
         self.assertEqual(charset, "unknown-8bit")
 
 
+BAREDOMAIN_HTML = (
+    b"From: a@example.com\r\nTo: b@example.org\r\nSubject: invoice\r\nMIME-Version: 1.0\r\n"
+    b"Content-Type: text/html; charset=utf-8\r\n\r\n"
+    b"<p>Open <a href=\"https://evil.example/login\">paypal.com/verify</a></p>\r\n"
+)
+
+
+class TestBareDomainLinkText(unittest.TestCase):
+    def test_bare_domain_in_link_text_is_compared(self):
+        notes = analyze_link("http://evil.example/login", "paypal.com/verify")
+        self.assertTrue(any("visible text shows paypal.com" in n for n in notes))
+
+    def test_bare_domain_on_the_same_registrable_domain_is_fine(self):
+        notes = analyze_link("https://www.example.com/login", "example.com")
+        self.assertFalse(any("visible text shows" in n for n in notes))
+
+    def test_link_text_without_a_domain_is_not_compared(self):
+        notes = analyze_link("https://evil.example/login", "Click here")
+        self.assertFalse(any("visible text shows" in n for n in notes))
+
+    def test_end_to_end_bare_domain_link(self):
+        r = analyze_eml(BAREDOMAIN_HTML)
+        self.assertTrue(any("visible text shows paypal.com" in i for i in r["indicators"]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -16,6 +16,9 @@ URGENT = ["urgent", "immediately", "within 24 hours", "account will be suspended
           "verify your account", "confirm your password", "password expires", "final notice",
           "action required", "act now", "unusual sign-in", "unusual activity"]
 URL_RE = re.compile(r"https?://[^\s<>\"')]+", re.I)
+# A domain written without a scheme, as phishing mails often show it
+# ("paypal.com/verify") while the link goes somewhere else.
+BARE_HOST_RE = re.compile(r"\b((?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,})(?:/[^\s<>\"')]*)?" , re.I)
 
 
 class _Links(HTMLParser):
@@ -87,10 +90,13 @@ def analyze_link(href, text):
     if href.lower().startswith("http://"):
         notes.append("link is not HTTPS")
     shown = URL_RE.search(text or "")
-    if shown:
-        shown_host = host_of_url(shown.group(0))
-        if shown_host and registrable(shown_host) != registrable(host):
-            notes.append("visible text shows %s but link goes to %s" % (shown_host, host))
+    shown_host = host_of_url(shown.group(0)) if shown else ""
+    if not shown_host:
+        bare = BARE_HOST_RE.search(text or "")
+        if bare:
+            shown_host = bare.group(1).lower()
+    if shown_host and registrable(shown_host) != registrable(host):
+        notes.append("visible text shows %s but link goes to %s" % (shown_host, host))
     return notes
 
 
