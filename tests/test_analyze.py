@@ -162,5 +162,32 @@ class TestBareDomainLinkText(unittest.TestCase):
         self.assertTrue(any("visible text shows paypal.com" in i for i in r["indicators"]))
 
 
+class TestUrgentWordBoundaries(unittest.TestCase):
+    def mail(self, body):
+        return (
+            "From: a@example.com\r\nTo: b@example.org\r\nSubject: s\r\nMIME-Version: 1.0\r\n"
+            "Authentication-Results: mx; spf=pass; dkim=pass; dmarc=pass\r\n"
+            "Message-ID: <1@example.com>\r\n"
+            "Content-Type: text/plain; charset=utf-8\r\n\r\n" + body + "\r\n"
+        ).encode("utf-8")
+
+    def test_words_inside_other_words_are_not_flagged(self):
+        r = analyze_eml(self.mail("Our team will react now that the insurgent scene is over."))
+        self.assertEqual(r["urgent_words"], [])
+        self.assertEqual(r["indicators"], [])
+
+    def test_whole_words_are_still_flagged(self):
+        r = analyze_eml(self.mail("This is urgent, please read."))
+        self.assertIn("urgent", r["urgent_words"])
+
+    def test_multi_word_phrases_still_match(self):
+        r = analyze_eml(self.mail("Reply within 24 hours."))
+        self.assertEqual(r["urgent_words"], ["within 24 hours"])
+
+    def test_phrase_with_a_hyphen_still_matches(self):
+        r = analyze_eml(self.mail("We saw unusual sign-in activity."))
+        self.assertEqual(r["urgent_words"], ["unusual sign-in"])
+
+
 if __name__ == "__main__":
     unittest.main()
