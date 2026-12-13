@@ -15,6 +15,8 @@ DOC_EXT = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".txt", ".jpg", ".png"}
 URGENT = ["urgent", "immediately", "within 24 hours", "account will be suspended", "account suspended",
           "verify your account", "confirm your password", "password expires", "final notice",
           "action required", "act now", "unusual sign-in", "unusual activity"]
+# Whole words only: "insurgent" is not "urgent" and "react now" is not "act now".
+URGENT_RE = [(w, re.compile(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", re.I)) for w in URGENT]
 URL_RE = re.compile(r"https?://[^\s<>\"')]+", re.I)
 # A domain written without a scheme, as phishing mails often show it
 # ("paypal.com/verify") while the link goes somewhere else.
@@ -188,7 +190,7 @@ def analyze_eml(raw_bytes):
         for n in l["notes"]:
             ind.append("link %s: %s" % (l["url"], n))
     blob = (r["headers"]["Subject"] + " " + " ".join(body_text)).lower()
-    found = [w for w in URGENT if w in blob]
+    found = [w for w, pattern in URGENT_RE if pattern.search(blob)]
     r["urgent_words"] = found
     if found:
         ind.append("urgent or pressure wording: " + ", ".join(found))
