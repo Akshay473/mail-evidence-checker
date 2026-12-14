@@ -189,5 +189,32 @@ class TestUrgentWordBoundaries(unittest.TestCase):
         self.assertEqual(r["urgent_words"], ["unusual sign-in"])
 
 
+def html_mail(html):
+    return (
+        "From: a@example.com\r\nTo: b@example.org\r\nSubject: s\r\nMIME-Version: 1.0\r\n"
+        "Authentication-Results: mx; spf=pass; dkim=pass; dmarc=pass\r\n"
+        "Message-ID: <1@example.com>\r\n"
+        "Content-Type: text/html; charset=utf-8\r\n\r\n" + html + "\r\n"
+    ).encode("utf-8")
+
+
+class TestProtocolRelativeLinks(unittest.TestCase):
+    def test_protocol_relative_link_is_checked(self):
+        r = analyze_eml(html_mail('<p><a href="//192.0.2.10/login">Open</a></p>'))
+        self.assertEqual(len(r["links"]), 1)
+        self.assertEqual(r["links"][0]["url"], "http://192.0.2.10/login")
+        self.assertTrue(any("raw IP address" in n for n in r["links"][0]["notes"]))
+
+    def test_protocol_relative_link_to_an_ordinary_host_has_no_notes(self):
+        r = analyze_eml(html_mail('<p><a href="//example.com/page">Open</a></p>'))
+        self.assertEqual(r["links"][0]["url"], "http://example.com/page")
+        self.assertEqual(r["links"][0]["notes"], ["link is not HTTPS"])
+
+    def test_other_schemes_are_still_ignored(self):
+        r = analyze_eml(html_mail('<p><a href="mailto:a@example.com">Mail</a>'
+                                  '<a href="javascript:void(0)">x</a></p>'))
+        self.assertEqual(r["links"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
