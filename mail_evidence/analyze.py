@@ -183,9 +183,16 @@ def analyze_eml(raw_bytes):
             p = _Links()
             p.feed(t)
             for href, text in p.links:
-                if href and href.lower().startswith(("http://", "https://")) and href not in seen:
-                    seen.add(href)
-                    r["links"].append({"url": href, "text": text, "notes": analyze_link(href, text)})
+                if not href:
+                    continue
+                url = href.strip()
+                # A mail has no page for a protocol-relative link to inherit a
+                # scheme from, so check it as http: that is the weaker case.
+                if url.startswith("//"):
+                    url = "http:" + url
+                if url.lower().startswith(("http://", "https://")) and url not in seen:
+                    seen.add(url)
+                    r["links"].append({"url": url, "text": text, "notes": analyze_link(url, text)})
     for l in r["links"]:
         for n in l["notes"]:
             ind.append("link %s: %s" % (l["url"], n))
