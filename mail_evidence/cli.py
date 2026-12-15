@@ -1,5 +1,7 @@
 import argparse
 import sys
+from email import policy
+from email.parser import BytesParser
 
 from . import __version__
 from .report import build_report
@@ -16,6 +18,12 @@ def main(argv=None):
             raw = f.read()
     except OSError as e:
         print("error: %s" % e, file=sys.stderr)
+        return 2
+    msg = BytesParser(policy=policy.default).parsebytes(raw)
+    if not any(msg.get(h) for h in ("From", "To", "Subject", "Date", "Received", "Message-ID",
+                                    "Return-Path", "Authentication-Results", "MIME-Version")):
+        print("error: %s has no mail headers, so it is not a saved message. Save the mail as "
+              ".eml from your mail client and run it on that file." % a.eml, file=sys.stderr)
         return 2
     text = build_report(raw, a.eml.replace("\\", "/").rsplit("/", 1)[-1])
     if a.out:
