@@ -216,5 +216,22 @@ class TestProtocolRelativeLinks(unittest.TestCase):
         self.assertEqual(r["links"], [])
 
 
+class TestNonMailInput(unittest.TestCase):
+    def run_cli(self, raw):
+        path = os.path.join(tempfile.mkdtemp(), "input.eml")
+        with open(path, "wb") as fh:
+            fh.write(raw)
+        return main([path])
+
+    def test_a_text_file_is_refused(self):
+        self.assertEqual(self.run_cli(b"just some notes, no headers here\n"), 2)
+
+    def test_an_empty_file_is_refused(self):
+        self.assertEqual(self.run_cli(b""), 2)
+
+    def test_a_real_message_is_still_accepted(self):
+        self.assertEqual(self.run_cli(sample("phishing-sample.eml")), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
