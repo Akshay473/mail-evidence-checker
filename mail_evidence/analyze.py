@@ -31,9 +31,16 @@ class _Links(HTMLParser):
         self._text = []
 
     def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
         if tag == "a":
-            self._href = dict(attrs).get("href")
+            self._href = attrs.get("href")
             self._text = []
+        elif tag == "form" and attrs.get("action"):
+            # Where a form posts is a common payload path and is invisible in
+            # the rendered mail, so it is checked like a link.
+            self.links.append((attrs["action"], "[form action]"))
+        elif tag in ("iframe", "frame") and attrs.get("src"):
+            self.links.append((attrs["src"], "[frame source]"))
 
     def handle_data(self, data):
         if self._href is not None:

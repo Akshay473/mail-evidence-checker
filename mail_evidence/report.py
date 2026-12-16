@@ -16,7 +16,14 @@ def build_report(raw_bytes, source_name="message.eml"):
     L += ["%d. %s" % (i, h) for i, h in enumerate(r["received"], 1)] or ["(none)"]
     L += ["", "## Links (%d)" % len(r["links"]), ""]
     for l in r["links"]:
-        L.append("- %s%s%s" % (l["url"], (' (shown as "%s")' % l["text"]) if l["text"] else "", ("  <- " + "; ".join(l["notes"])) if l["notes"] else ""))
+        text = l["text"] or ""
+        if text.startswith("[") and text.endswith("]"):
+            shown = " (%s)" % text[1:-1]
+        elif text:
+            shown = ' (shown as "%s")' % text
+        else:
+            shown = ""
+        L.append("- %s%s%s" % (l["url"], shown, ("  <- " + "; ".join(l["notes"])) if l["notes"] else ""))
     if not r["links"]:
         L.append("(none)")
     L += ["", "## Attachments (%d)" % len(r["attachments"]), ""]
