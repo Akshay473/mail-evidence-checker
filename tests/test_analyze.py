@@ -233,5 +233,27 @@ class TestNonMailInput(unittest.TestCase):
         self.assertEqual(self.run_cli(sample("phishing-sample.eml")), 0)
 
 
+class TestFormAndFrameTargets(unittest.TestCase):
+    def test_form_action_is_checked_like_a_link(self):
+        r = analyze_eml(html_mail('<form action="http://192.0.2.10/steal" method="post"></form>'))
+        self.assertEqual(len(r["links"]), 1)
+        self.assertEqual(r["links"][0]["url"], "http://192.0.2.10/steal")
+        self.assertTrue(any("raw IP address" in i for i in r["indicators"]))
+
+    def test_frame_source_is_checked(self):
+        r = analyze_eml(html_mail('<iframe src="http://xn--pypal-4ve.example/login"></iframe>'))
+        self.assertEqual(r["links"][0]["url"], "http://xn--pypal-4ve.example/login")
+        self.assertTrue(any("punycode" in i for i in r["indicators"]))
+
+    def test_a_relative_form_action_is_ignored(self):
+        r = analyze_eml(html_mail('<form action="/login"><input></form>'))
+        self.assertEqual(r["links"], [])
+
+    def test_the_report_labels_a_form_target(self):
+        from mail_evidence.report import build_report
+        text = build_report(html_mail('<form action="http://192.0.2.10/steal"></form>'))
+        self.assertIn("(form action)", text)
+
+
 if __name__ == "__main__":
     unittest.main()
