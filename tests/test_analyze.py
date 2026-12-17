@@ -255,5 +255,36 @@ class TestFormAndFrameTargets(unittest.TestCase):
         self.assertIn("(form action)", text)
 
 
+def forwarded(inner_headers):
+    inner = inner_headers + "Subject: Verify\r\nMIME-Version: 1.0\r\nContent-Type: text/plain\r\n\r\nhi\r\n"
+    outer = ("From: colleague@example.org\r\nTo: lab@example.org\r\nSubject: Fwd\r\nMIME-Version: 1.0\r\n"
+             "Authentication-Results: mx; spf=pass; dkim=pass; dmarc=pass\r\nMessage-ID: <9@example.org>\r\n"
+             "Content-Type: multipart/mixed; boundary=B\r\n\r\n--B\r\nContent-Type: text/plain\r\n\r\nSee below.\r\n"
+             "--B\r\nContent-Type: message/rfc822\r\n\r\n" + inner + "\r\n--B--\r\n")
+    return outer.encode("utf-8")
+
+
+class TestForwardedMessages(unittest.TestCase):
+    def test_forwarded_message_is_counted(self):
+        r = analyze_eml(forwarded("From: a@example.org\r\nTo: v@example.org\r\n"))
+        self.assertEqual(r["forwarded"], 1)
+
+    def test_brand_in_a_forwarded_display_name_is_flagged(self):
+        r = analyze_eml(forwarded('From: "PayPal" <service@secure-billing.example>\r\nTo: v@example.org\r\n'))
+        self.assertTrue(any(i.startswith("forwarded message:") and "paypal" in i for i in r["indicators"]))
+
+    def test_mismatched_reply_to_inside_a_forwarded_message_is_flagged(self):
+        r = analyze_eml(forwarded("From: a@example.org\r\nReply-To: b@evil.example\r\nTo: v@example.org\r\n"))
+        self.assertTrue(any(i.startswith("forwarded message: Reply-To") for i in r["indicators"]))
+
+    def test_the_report_says_how_many_are_inside(self):
+        text = build_report(forwarded("From: a@example.org\r\nTo: v@example.org\r\n"))
+        self.assertIn("Forwarded messages inside: 1", text)
+
+    def test_a_plain_mail_says_nothing_about_forwards(self):
+        text = build_report(sample("benign-sample.eml"))
+        self.assertNotIn("Forwarded messages inside", text)
+
+
 if __name__ == "__main__":
     unittest.main()

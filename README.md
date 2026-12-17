@@ -18,6 +18,7 @@ A file with no mail headers at all - a text note, a PDF, an empty file - is refu
 ## What it checks
 
 - Reply-To or Return-Path domain different from the From domain.
+- The same header checks inside a forwarded message: a mail forwarded as an attachment (`message/rfc822`) carries its own From, Reply-To and Return-Path, and those are where the impersonation sits. Those indicators are prefixed "forwarded message:" and the report says how many forwards it looked into.
 - Display name naming a well-known brand (PayPal, Microsoft, Google, Amazon, Apple, bank, Netflix) while the sender domain is different.
 - SPF, DKIM, DMARC values in the `Authentication-Results` header that are not pass/none, and a missing header.
 - Links (from text and HTML parts): raw IP address, URL shortener, punycode host, `user@host` trick, plain HTTP, and visible link text showing a different domain than the real target. The visible text is compared whether it is a full URL or a bare domain written without `http://` ("paypal.com/verify"), which is how phishing mails usually show it. Links written protocol-relative (`//host/path`) are checked as `http`, since a mail has no page for them to inherit a scheme from. Form `action` targets and frame `src` targets are checked the same way, because they are where a credential-harvesting page actually sends the data and they are invisible in the rendered mail.
@@ -31,7 +32,7 @@ A file with no mail headers at all - a text note, a PDF, an empty file - is refu
 
 ## Tested
 
-`python -m unittest discover -s tests` runs 34 tests on both samples: each indicator type, the attachment hash against an independently computed SHA-256, missing headers, empty input, the CLI exit codes, the committed reports, mail that declares an unusable charset (which used to stop the run with a traceback), bare-domain link text compared against the real target, pressure words matched only as whole words, protocol-relative links checked instead of skipped, a file with no mail headers refused instead of reported, and form and frame targets checked like links. CI is set up for Linux, macOS and Windows with Python 3.10 and 3.12 (see the Actions tab for the current result).
+`python -m unittest discover -s tests` runs 39 tests on both samples: each indicator type, the attachment hash against an independently computed SHA-256, missing headers, empty input, the CLI exit codes, the committed reports, mail that declares an unusable charset (which used to stop the run with a traceback), bare-domain link text compared against the real target, pressure words matched only as whole words, protocol-relative links checked instead of skipped, a file with no mail headers refused instead of reported, form and frame targets checked like links, and the header checks repeated inside a forwarded message. CI is set up for Linux, macOS and Windows with Python 3.10 and 3.12 (see the Actions tab for the current result).
 
 ## Limits (honest list)
 

@@ -124,27 +124,40 @@ def part_text(part):
         return data.decode("utf-8", "replace"), charset or "unknown"
 
 
+BRANDS = ("paypal", "microsoft", "google", "amazon", "apple", "bank", "netflix")
+
+
+def header_indicators(from_header, reply_to, return_path, prefix=""):
+    """Domain and display-name checks for one set of headers."""
+    out = []
+    from_dom = domain_of_addr(from_header)
+    rt_dom = domain_of_addr(reply_to)
+    ret_dom = domain_of_addr(return_path)
+    if rt_dom and from_dom and rt_dom != from_dom:
+        out.append("%sReply-To domain (%s) differs from From domain (%s)" % (prefix, rt_dom, from_dom))
+    if ret_dom and from_dom and ret_dom != from_dom:
+        out.append("%sReturn-Path domain (%s) differs from From domain (%s)" % (prefix, ret_dom, from_dom))
+    name = parseaddr(from_header or "")[0].lower()
+    for brand in BRANDS:
+        if brand in name and brand not in from_dom:
+            out.append("%sdisplay name mentions '%s' but sender domain is %s"
+                       % (prefix, brand, from_dom or "unknown"))
+            break
+    return out
+
+
 def analyze_eml(raw_bytes):
     msg = BytesParser(policy=policy.default).parsebytes(raw_bytes)
-    r = {"headers": {}, "auth": {}, "received": [], "links": [], "attachments": [], "indicators": []}
+    r = {"headers": {}, "auth": {}, "received": [], "links": [], "attachments": [],
+         "indicators": [], "forwarded": 0}
     ind = r["indicators"]
     for h in ("From", "To", "Reply-To", "Return-Path", "Subject", "Date", "Message-ID"):
         r["headers"][h] = str(msg.get(h, "")) if msg.get(h) is not None else ""
     r["received"] = [" ".join(str(x).split()) for x in msg.get_all("Received", [])]
     r["auth"] = parse_auth_results(msg)
 
-    from_dom = domain_of_addr(r["headers"]["From"])
-    rt_dom = domain_of_addr(r["headers"]["Reply-To"])
-    ret_dom = domain_of_addr(r["headers"]["Return-Path"])
-    if rt_dom and from_dom and rt_dom != from_dom:
-        ind.append("Reply-To domain (%s) differs from From domain (%s)" % (rt_dom, from_dom))
-    if ret_dom and from_dom and ret_dom != from_dom:
-        ind.append("Return-Path domain (%s) differs from From domain (%s)" % (ret_dom, from_dom))
-    name = parseaddr(r["headers"]["From"])[0].lower()
-    for brand in ("paypal", "microsoft", "google", "amazon", "apple", "bank", "netflix"):
-        if brand in name and brand not in from_dom:
-            ind.append("display name mentions '%s' but sender domain is %s" % (brand, from_dom or "unknown"))
-            break
+    ind.extend(header_indicators(r["headers"]["From"], r["headers"]["Reply-To"],
+                                 r["headers"]["Return-Path"]))
     for k, v in r["auth"].items():
         if v not in ("pass", "none"):
             ind.append("%s result in headers is '%s'" % (k.upper(), v))
@@ -182,6 +195,16 @@ def analyze_eml(raw_bytes):
                 if u not in seen:
                     seen.add(u)
                     r["links"].append({"url": u, "text": "", "notes": analyze_link(u, "")})
+        elif ctype == "message/rfc822":
+            inner = part.get_payload()
+            if isinstance(inner, list):
+                inner = inner[0] if inner else None
+            if inner is not None:
+                r["forwarded"] = r.get("forwarded", 0) + 1
+                ind.extend(header_indicators(str(inner.get("From", "")),
+                                             str(inner.get("Reply-To", "")),
+                                             str(inner.get("Return-Path", "")),
+                                             prefix="forwarded message: "))
         elif ctype == "text/html":
             t, bad_charset = part_text(part)
             if bad_charset:
