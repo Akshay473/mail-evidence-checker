@@ -12,6 +12,8 @@ def build_report(raw_bytes, source_name="message.eml"):
     for k, v in r["headers"].items():
         L.append("- %s: %s" % (k, v or "(missing)"))
     L.append("- SPF / DKIM / DMARC (as written in the headers): %s" % (", ".join("%s=%s" % kv for kv in r["auth"].items()) or "not present"))
+    if r.get("forwarded"):
+        L.append("- Forwarded messages inside: %d (their own headers are checked too)" % r["forwarded"])
     L += ["", "## Received chain (%d hops, newest first)" % len(r["received"]), ""]
     L += ["%d. %s" % (i, h) for i, h in enumerate(r["received"], 1)] or ["(none)"]
     L += ["", "## Links (%d)" % len(r["links"]), ""]
