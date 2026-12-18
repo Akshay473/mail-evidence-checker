@@ -12,6 +12,10 @@ SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff
 RISKY_EXT = {".exe", ".scr", ".bat", ".cmd", ".com", ".js", ".vbs", ".jar", ".msi", ".ps1", ".lnk",
              ".iso", ".img", ".hta", ".docm", ".xlsm", ".pptm", ".zip", ".rar", ".7z"}
 DOC_EXT = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".txt", ".jpg", ".png"}
+# Declared types that mean "this is a program", whatever the file is called.
+EXECUTABLE_TYPES = {"application/x-msdownload", "application/x-dosexec", "application/x-executable",
+                    "application/vnd.microsoft.portable-executable", "application/x-msdos-program",
+                    "application/x-sh", "application/java-archive", "application/x-mach-binary"}
 URGENT = ["urgent", "immediately", "within 24 hours", "account will be suspended", "account suspended",
           "verify your account", "confirm your password", "password expires", "final notice",
           "action required", "act now", "unusual sign-in", "unusual activity"]
@@ -177,7 +181,11 @@ def analyze_eml(raw_bytes):
                 decoded = b""
             data = decoded
             ext = ("." + fname.rsplit(".", 1)[1].lower()) if "." in fname else ""
-            att = {"filename": fname, "size": len(data), "sha256": hashlib.sha256(data).hexdigest(), "notes": []}
+            declared = part.get_content_type()
+            att = {"filename": fname, "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                   "declared_type": declared, "notes": []}
+            if declared in EXECUTABLE_TYPES and ext in DOC_EXT:
+                att["notes"].append("declared as %s but named %s" % (declared, ext))
             if ext in RISKY_EXT:
                 att["notes"].append("risky file type (%s)" % ext)
             parts = fname.lower().split(".")

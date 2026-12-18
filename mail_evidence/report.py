@@ -30,7 +30,9 @@ def build_report(raw_bytes, source_name="message.eml"):
         L.append("(none)")
     L += ["", "## Attachments (%d)" % len(r["attachments"]), ""]
     for a in r["attachments"]:
-        L.append("- %s, %d bytes, SHA-256 `%s`%s" % (a["filename"], a["size"], a["sha256"], ("  <- " + "; ".join(a["notes"])) if a["notes"] else ""))
+        L.append("- %s (%s), %d bytes, SHA-256 `%s`%s" % (a["filename"], a.get("declared_type", "type unknown"),
+                                                        a["size"], a["sha256"],
+                                                        ("  <- " + "; ".join(a["notes"])) if a["notes"] else ""))
     if not r["attachments"]:
         L.append("(none)")
     L += ["", "## Indicators", ""]
