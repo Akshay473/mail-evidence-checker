@@ -26,7 +26,7 @@
 
 ## Attachments (1)
 
-- invoice.pdf.exe, 12 bytes, SHA-256 `d930a77b4e5a6df96f8be687f754be90fa6da7939406d214814a80393847ce1b`  <- risky file type (.exe); double extension
+- invoice.pdf.exe (application/octet-stream), 12 bytes, SHA-256 `d930a77b4e5a6df96f8be687f754be90fa6da7939406d214814a80393847ce1b`  <- risky file type (.exe); double extension
 
 ## Indicators
 

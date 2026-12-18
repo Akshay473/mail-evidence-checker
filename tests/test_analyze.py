@@ -286,5 +286,36 @@ class TestForwardedMessages(unittest.TestCase):
         self.assertNotIn("Forwarded messages inside", text)
 
 
+def attachment_mail(filename, declared):
+    return (
+        "From: a@example.com\r\nTo: b@example.org\r\nSubject: s\r\nMIME-Version: 1.0\r\n"
+        "Authentication-Results: mx; spf=pass; dkim=pass; dmarc=pass\r\nMessage-ID: <1@example.com>\r\n"
+        "Content-Type: multipart/mixed; boundary=B\r\n\r\n"
+        "--B\r\nContent-Type: text/plain\r\n\r\nsee attached\r\n"
+        "--B\r\nContent-Type: " + declared + "; name=" + filename + "\r\n"
+        "Content-Disposition: attachment; filename=" + filename + "\r\n"
+        "Content-Transfer-Encoding: base64\r\n\r\nTVqQAAMAAAAEAAAA\r\n--B--\r\n"
+    ).encode("utf-8")
+
+
+class TestAttachmentDeclaredType(unittest.TestCase):
+    def test_declared_type_is_reported(self):
+        r = analyze_eml(attachment_mail("report.pdf", "application/pdf"))
+        self.assertEqual(r["attachments"][0]["declared_type"], "application/pdf")
+
+    def test_a_program_declared_as_a_pdf_is_flagged(self):
+        r = analyze_eml(attachment_mail("invoice.pdf", "application/x-msdownload"))
+        self.assertTrue(any("declared as application/x-msdownload but named .pdf" in i
+                            for i in r["indicators"]))
+
+    def test_a_matching_type_is_not_flagged(self):
+        r = analyze_eml(attachment_mail("report.pdf", "application/pdf"))
+        self.assertFalse(any("declared as" in i for i in r["indicators"]))
+
+    def test_the_report_shows_the_type(self):
+        text = build_report(attachment_mail("invoice.pdf", "application/x-msdownload"))
+        self.assertIn("invoice.pdf (application/x-msdownload)", text)
+
+
 if __name__ == "__main__":
     unittest.main()
