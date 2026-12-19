@@ -45,6 +45,13 @@ class _Links(HTMLParser):
             self.links.append((attrs["action"], "[form action]"))
         elif tag in ("iframe", "frame") and attrs.get("src"):
             self.links.append((attrs["src"], "[frame source]"))
+        elif tag == "meta" and (attrs.get("http-equiv") or "").lower() == "refresh":
+            # <meta http-equiv="refresh" content="0;url=http://..."> redirects the
+            # reader without any link they can see.
+            content = attrs.get("content") or ""
+            m = re.search(r"url\s*=\s*([^;\s]+)", content, re.I)
+            if m:
+                self.links.append((m.group(1).strip("'\""), "[meta refresh]"))
 
     def handle_data(self, data):
         if self._href is not None:

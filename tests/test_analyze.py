@@ -317,5 +317,26 @@ class TestAttachmentDeclaredType(unittest.TestCase):
         self.assertIn("invoice.pdf (application/x-msdownload)", text)
 
 
+class TestMetaRefresh(unittest.TestCase):
+    def test_a_meta_refresh_target_is_checked(self):
+        r = analyze_eml(html_mail('<meta http-equiv="refresh" content="0;url=http://192.0.2.10/login">'))
+        self.assertEqual(len(r["links"]), 1)
+        self.assertEqual(r["links"][0]["url"], "http://192.0.2.10/login")
+        self.assertTrue(any("raw IP address" in i for i in r["indicators"]))
+
+    def test_quoted_url_in_the_content_is_handled(self):
+        r = analyze_eml(html_mail("<meta http-equiv=\"refresh\" content=\"0; URL='https://example.com/x'\">"))
+        self.assertEqual(r["links"][0]["url"], "https://example.com/x")
+
+    def test_a_refresh_without_a_url_is_ignored(self):
+        r = analyze_eml(html_mail('<meta http-equiv="refresh" content="30">'))
+        self.assertEqual(r["links"], [])
+
+    def test_the_report_labels_a_meta_refresh(self):
+        from mail_evidence.report import build_report
+        text = build_report(html_mail('<meta http-equiv="refresh" content="0;url=http://192.0.2.10/x">'))
+        self.assertIn("(meta refresh)", text)
+
+
 if __name__ == "__main__":
     unittest.main()
