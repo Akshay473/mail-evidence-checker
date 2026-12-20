@@ -4,7 +4,8 @@ import ipaddress
 import re
 from email import policy
 from email.parser import BytesParser
-from email.utils import getaddresses, parseaddr
+from datetime import timezone
+from email.utils import getaddresses, parseaddr, parsedate_to_datetime
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
@@ -138,6 +139,25 @@ def part_text(part):
 BRANDS = ("paypal", "microsoft", "google", "amazon", "apple", "bank", "netflix")
 
 
+def received_times(received_headers):
+    """Parse the timestamp at the end of each Received header, newest first."""
+    out = []
+    for h in received_headers:
+        if ";" not in h:
+            continue
+        stamp = h.rsplit(";", 1)[1].strip()
+        try:
+            when = parsedate_to_datetime(stamp)
+        except (TypeError, ValueError):
+            continue
+        if when is None:
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        out.append(when)
+    return out
+
+
 def header_indicators(from_header, reply_to, return_path, prefix=""):
     """Domain and display-name checks for one set of headers."""
     out = []
@@ -176,6 +196,14 @@ def analyze_eml(raw_bytes):
         ind.append("no Authentication-Results header found (SPF/DKIM/DMARC unknown)")
     if not r["headers"]["Message-ID"]:
         ind.append("no Message-ID header")
+    times = received_times(r["received"])
+    r["received_span_hours"] = None
+    if len(times) >= 2:
+        span = max(times) - min(times)
+        hours = span.total_seconds() / 3600.0
+        r["received_span_hours"] = round(hours, 1)
+        if hours >= 6:
+            ind.append("message took %.1f hours between the first and last server hop" % hours)
 
     body_text, seen = [], set()
     for part in msg.walk():
