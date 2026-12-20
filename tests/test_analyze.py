@@ -338,5 +338,43 @@ class TestMetaRefresh(unittest.TestCase):
         self.assertIn("(meta refresh)", text)
 
 
+def received_mail(newest, oldest):
+    return (
+        "From: a@example.com\r\nTo: b@example.org\r\nSubject: s\r\nMIME-Version: 1.0\r\n"
+        "Authentication-Results: mx; spf=pass; dkim=pass; dmarc=pass\r\nMessage-ID: <1@example.com>\r\n"
+        "Received: from mx2 by mx1; " + newest + "\r\n"
+        "Received: from src by mx2; " + oldest + "\r\n"
+        "Content-Type: text/plain\r\n\r\nhello\r\n"
+    ).encode("utf-8")
+
+
+class TestReceivedDelay(unittest.TestCase):
+    def test_a_fast_delivery_is_not_flagged(self):
+        r = analyze_eml(received_mail("Fri, 18 Dec 2026 10:00:00 +0000", "Fri, 18 Dec 2026 09:00:00 +0000"))
+        self.assertEqual(r["received_span_hours"], 1.0)
+        self.assertFalse(any("hop" in i for i in r["indicators"]))
+
+    def test_a_long_delay_is_flagged(self):
+        r = analyze_eml(received_mail("Fri, 18 Dec 2026 10:00:00 +0000", "Thu, 17 Dec 2026 20:00:00 +0000"))
+        self.assertEqual(r["received_span_hours"], 14.0)
+        self.assertTrue(any("14.0 hours between the first and last server hop" in i
+                            for i in r["indicators"]))
+
+    def test_one_hop_has_no_span(self):
+        raw = ("From: a@example.com\r\nReceived: from a by b; Fri, 18 Dec 2026 10:00:00 +0000\r\n"
+               "\r\nbody\r\n").encode()
+        r = analyze_eml(raw)
+        self.assertIsNone(r["received_span_hours"])
+
+    def test_unparsable_dates_are_skipped(self):
+        r = analyze_eml(received_mail("Fri, 18 Dec 2026 10:00:00 +0000", "not a date"))
+        self.assertIsNone(r["received_span_hours"])
+
+    def test_the_report_shows_the_span(self):
+        text = build_report(received_mail("Fri, 18 Dec 2026 10:00:00 +0000",
+                                          "Thu, 17 Dec 2026 20:00:00 +0000"))
+        self.assertIn("14.0 h from first to last", text)
+
+
 if __name__ == "__main__":
     unittest.main()

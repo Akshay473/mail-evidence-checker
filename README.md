@@ -18,6 +18,7 @@ A file with no mail headers at all - a text note, a PDF, an empty file - is refu
 ## What it checks
 
 - Reply-To or Return-Path domain different from the From domain.
+- How long the message sat between its first and last server hop, from the `Received` timestamps, and a flag when that is six hours or more. A long gap is not proof of anything, but a phish queued for hours before delivery is common.
 - The same header checks inside a forwarded message: a mail forwarded as an attachment (`message/rfc822`) carries its own From, Reply-To and Return-Path, and those are where the impersonation sits. Those indicators are prefixed "forwarded message:" and the report says how many forwards it looked into.
 - Display name naming a well-known brand (PayPal, Microsoft, Google, Amazon, Apple, bank, Netflix) while the sender domain is different.
 - SPF, DKIM, DMARC values in the `Authentication-Results` header that are not pass/none, and a missing header.
@@ -32,11 +33,12 @@ A file with no mail headers at all - a text note, a PDF, an empty file - is refu
 
 ## Tested
 
-`python -m unittest discover -s tests` runs 47 tests on both samples: each indicator type, the attachment hash against an independently computed SHA-256, missing headers, empty input, the CLI exit codes, the committed reports, mail that declares an unusable charset (which used to stop the run with a traceback), bare-domain link text compared against the real target, pressure words matched only as whole words, protocol-relative links checked instead of skipped, a file with no mail headers refused instead of reported, form and frame targets checked like links, the header checks repeated inside a forwarded message, an attachment declared as a program while named as a document, and meta-refresh redirects. CI is set up for Linux, macOS and Windows with Python 3.10 and 3.12 (see the Actions tab for the current result).
+`python -m unittest discover -s tests` runs 52 tests on both samples: each indicator type, the attachment hash against an independently computed SHA-256, missing headers, empty input, the CLI exit codes, the committed reports, mail that declares an unusable charset (which used to stop the run with a traceback), bare-domain link text compared against the real target, pressure words matched only as whole words, protocol-relative links checked instead of skipped, a file with no mail headers refused instead of reported, form and frame targets checked like links, the header checks repeated inside a forwarded message, an attachment declared as a program while named as a document, meta-refresh redirects, and the first-to-last hop span. CI is set up for Linux, macOS and Windows with Python 3.10 and 3.12 (see the Actions tab for the current result).
 
 ## Limits (honest list)
 
 - Indicators are reasons to look closer, not proof. A mail with none can still be malicious, and a legitimate mail can trigger some.
+- The hop timestamps are whatever the servers wrote, and a forged or missing `Received` line can hide the real path. The span is a hint, not a measurement.
 - The authentication results are only what a mail server wrote in the headers. The tool does not run SPF, DKIM or DMARC checks itself and cannot tell whether the headers were forged.
 - Domain comparison uses the last two labels (so `example.co.uk` is treated as `co.uk`), not the public suffix list.
 - No link reputation lookups, no sandboxing, no attachment content analysis, no look-alike-domain detection beyond the brand-in-display-name check and punycode.

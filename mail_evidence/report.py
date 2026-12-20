@@ -14,7 +14,12 @@ def build_report(raw_bytes, source_name="message.eml"):
     L.append("- SPF / DKIM / DMARC (as written in the headers): %s" % (", ".join("%s=%s" % kv for kv in r["auth"].items()) or "not present"))
     if r.get("forwarded"):
         L.append("- Forwarded messages inside: %d (their own headers are checked too)" % r["forwarded"])
-    L += ["", "## Received chain (%d hops, newest first)" % len(r["received"]), ""]
+    span = r.get("received_span_hours")
+    heading = "## Received chain (%d hops, newest first" % len(r["received"])
+    if span is not None:
+        heading += ", %.1f h from first to last" % span
+    heading += ")"
+    L += ["", heading, ""]
     L += ["%d. %s" % (i, h) for i, h in enumerate(r["received"], 1)] or ["(none)"]
     L += ["", "## Links (%d)" % len(r["links"]), ""]
     for l in r["links"]:
