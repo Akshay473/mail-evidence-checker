@@ -263,6 +263,15 @@ def analyze_eml(raw_bytes):
                 # scheme from, so check it as http: that is the weaker case.
                 if url.startswith("//"):
                     url = "http:" + url
+                if url.lower().startswith("data:"):
+                    # A page carried inside the link itself: nothing to resolve
+                    # and nothing to check, which is why it is worth saying.
+                    if url not in seen:
+                        seen.add(url)
+                        short = url[:60] + ("..." if len(url) > 60 else "")
+                        r["links"].append({"url": short, "text": text or "[data: link]",
+                                           "notes": ["link carries its own page as a data: URI"]})
+                    continue
                 if url.lower().startswith(("http://", "https://")) and url not in seen:
                     seen.add(url)
                     r["links"].append({"url": url, "text": text, "notes": analyze_link(url, text)})

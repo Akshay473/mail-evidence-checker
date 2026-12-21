@@ -376,5 +376,23 @@ class TestReceivedDelay(unittest.TestCase):
         self.assertIn("14.0 h from first to last", text)
 
 
+class TestDataUriLinks(unittest.TestCase):
+    def test_a_data_uri_link_is_reported(self):
+        r = analyze_eml(html_mail('<a href="data:text/html;base64,PHNjcmlwdD4=">Open</a>'))
+        self.assertEqual(len(r["links"]), 1)
+        self.assertTrue(any("data: URI" in i for i in r["indicators"]))
+
+    def test_a_long_data_uri_is_shortened_in_the_report(self):
+        from mail_evidence.report import build_report
+        text = build_report(html_mail('<a href="data:text/plain;base64,' + "A" * 200 + '">x</a>'))
+        self.assertIn("...", text)
+        self.assertNotIn("A" * 200, text)
+
+    def test_ordinary_links_are_unaffected(self):
+        r = analyze_eml(html_mail('<a href="https://example.com/x">example.com</a>'))
+        self.assertEqual(r["links"][0]["url"], "https://example.com/x")
+        self.assertFalse(any("data:" in i for i in r["indicators"]))
+
+
 if __name__ == "__main__":
     unittest.main()
