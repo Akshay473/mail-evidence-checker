@@ -1,4 +1,5 @@
 import argparse
+import json
 import sys
 from email import policy
 from email.parser import BytesParser
@@ -12,6 +13,8 @@ def main(argv=None):
     p.add_argument("--version", action="version", version=__version__)
     p.add_argument("eml", help="path to a .eml file")
     p.add_argument("--out", help="write the Markdown report here (default: print)")
+    p.add_argument("--json", action="store_true",
+                   help="print the findings as JSON instead of a Markdown report")
     a = p.parse_args(argv)
     try:
         with open(a.eml, "rb") as f:
@@ -25,7 +28,16 @@ def main(argv=None):
         print("error: %s has no mail headers, so it is not a saved message. Save the mail as "
               ".eml from your mail client and run it on that file." % a.eml, file=sys.stderr)
         return 2
-    text = build_report(raw, a.eml.replace("\\", "/").rsplit("/", 1)[-1])
+    source = a.eml.replace("\\", "/").rsplit("/", 1)[-1]
+    if a.json:
+        import hashlib
+        from .analyze import analyze_eml
+        result = analyze_eml(raw)
+        result["file"] = source
+        result["file_sha256"] = hashlib.sha256(raw).hexdigest()
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return 0
+    text = build_report(raw, source)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as f:
             f.write(text)

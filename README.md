@@ -9,9 +9,12 @@ Give it a saved `.eml` file. It writes a one-page Markdown report: headers, SPF/
 ```
 python -m mail_evidence samples/phishing-sample.eml
 python -m mail_evidence suspicious.eml --out report.md
+python -m mail_evidence suspicious.eml --json
 ```
 
 Save a mail as `.eml` from your mail client first (in Gmail: open the mail, "Download message"). The tool never opens links and never runs or opens attachments. It only hashes them.
+
+`--json` prints the same findings as JSON instead of the Markdown report - headers, auth results, Received chain, links, attachments, indicators, the file's own SHA-256 - so it can be used from a script. The JSON is not a stable API: field names may change between versions.
 
 A file with no mail headers at all - a text note, a PDF, an empty file - is refused with a message saying so, rather than reported as a mail with missing headers.
 
@@ -33,7 +36,7 @@ A file with no mail headers at all - a text note, a PDF, an empty file - is refu
 
 ## Tested
 
-`python -m unittest discover -s tests` runs 55 tests on both samples: each indicator type, the attachment hash against an independently computed SHA-256, missing headers, empty input, the CLI exit codes, the committed reports, mail that declares an unusable charset (which used to stop the run with a traceback), bare-domain link text compared against the real target, pressure words matched only as whole words, protocol-relative links checked instead of skipped, a file with no mail headers refused instead of reported, form and frame targets checked like links, the header checks repeated inside a forwarded message, an attachment declared as a program while named as a document, meta-refresh redirects, the first-to-last hop span, and data: URI links. CI is set up for Linux, macOS and Windows with Python 3.10 and 3.12 (see the Actions tab for the current result).
+`python -m unittest discover -s tests` runs 58 tests on both samples: each indicator type, the attachment hash against an independently computed SHA-256, missing headers, empty input, the CLI exit codes, the committed reports, mail that declares an unusable charset (which used to stop the run with a traceback), bare-domain link text compared against the real target, pressure words matched only as whole words, protocol-relative links checked instead of skipped, a file with no mail headers refused instead of reported, form and frame targets checked like links, the header checks repeated inside a forwarded message, an attachment declared as a program while named as a document, meta-refresh redirects, the first-to-last hop span, data: URI links, and the JSON output. CI is set up for Linux, macOS and Windows with Python 3.10 and 3.12 (see the Actions tab for the current result).
 
 ## Limits (honest list)
 
