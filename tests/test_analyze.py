@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import tempfile
 import unittest
@@ -392,6 +393,35 @@ class TestDataUriLinks(unittest.TestCase):
         r = analyze_eml(html_mail('<a href="https://example.com/x">example.com</a>'))
         self.assertEqual(r["links"][0]["url"], "https://example.com/x")
         self.assertFalse(any("data:" in i for i in r["indicators"]))
+
+
+class TestJsonOutput(unittest.TestCase):
+    def run_json(self, path):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main([path, "--json"])
+        return code, json.loads(out.getvalue())
+
+    def test_json_output_has_the_findings(self):
+        code, data = self.run_json(os.path.join(SAMPLES, "phishing-sample.eml"))
+        self.assertEqual(code, 0)
+        self.assertEqual(data["summary"], "13 indicators found")
+        self.assertEqual(len(data["indicators"]), 13)
+        self.assertEqual(data["file"], "phishing-sample.eml")
+        self.assertEqual(len(data["file_sha256"]), 64)
+
+    def test_json_output_of_a_benign_mail(self):
+        code, data = self.run_json(os.path.join(SAMPLES, "benign-sample.eml"))
+        self.assertEqual(code, 0)
+        self.assertEqual(data["indicators"], [])
+
+    def test_json_still_refuses_a_non_mail_file(self):
+        path = os.path.join(tempfile.mkdtemp(), "notes.txt")
+        with open(path, "w") as fh:
+            fh.write("no headers here")
+        self.assertEqual(main([path, "--json"]), 2)
 
 
 if __name__ == "__main__":
