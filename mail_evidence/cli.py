@@ -15,6 +15,8 @@ def main(argv=None):
     p.add_argument("--out", help="write the Markdown report here (default: print)")
     p.add_argument("--json", action="store_true",
                    help="print the findings as JSON instead of a Markdown report")
+    p.add_argument("--fail-on-indicators", action="store_true",
+                   help="exit 1 when any indicator is found, for use in a script")
     a = p.parse_args(argv)
     try:
         with open(a.eml, "rb") as f:
@@ -29,21 +31,23 @@ def main(argv=None):
               ".eml from your mail client and run it on that file." % a.eml, file=sys.stderr)
         return 2
     source = a.eml.replace("\\", "/").rsplit("/", 1)[-1]
+    from .analyze import analyze_eml
+    result = analyze_eml(raw)
     if a.json:
         import hashlib
-        from .analyze import analyze_eml
-        result = analyze_eml(raw)
         result["file"] = source
         result["file_sha256"] = hashlib.sha256(raw).hexdigest()
         print(json.dumps(result, indent=2, sort_keys=True))
-        return 0
-    text = build_report(raw, source)
+        return 1 if (a.fail_on_indicators and result["indicators"]) else 0
+    text = build_report(raw, source, result)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as f:
             f.write(text)
         print("wrote %s" % a.out)
     else:
         print(text, end="")
+    if a.fail_on_indicators and result["indicators"]:
+        return 1
     return 0
 
 
