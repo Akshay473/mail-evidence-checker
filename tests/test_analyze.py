@@ -424,5 +424,26 @@ class TestJsonOutput(unittest.TestCase):
         self.assertEqual(main([path, "--json"]), 2)
 
 
+class TestFailOnIndicators(unittest.TestCase):
+    def test_phishing_sample_exits_one(self):
+        self.assertEqual(main([os.path.join(SAMPLES, "phishing-sample.eml"), "--fail-on-indicators"]), 1)
+
+    def test_benign_sample_exits_zero(self):
+        self.assertEqual(main([os.path.join(SAMPLES, "benign-sample.eml"), "--fail-on-indicators"]), 0)
+
+    def test_without_the_flag_phishing_still_exits_zero(self):
+        self.assertEqual(main([os.path.join(SAMPLES, "phishing-sample.eml")]), 0)
+
+    def test_the_flag_works_with_json(self):
+        self.assertEqual(main([os.path.join(SAMPLES, "phishing-sample.eml"), "--json",
+                               "--fail-on-indicators"]), 1)
+
+    def test_a_file_that_is_not_a_mail_still_exits_two(self):
+        path = os.path.join(tempfile.mkdtemp(), "notes.txt")
+        with open(path, "w") as fh:
+            fh.write("no headers")
+        self.assertEqual(main([path, "--fail-on-indicators"]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
