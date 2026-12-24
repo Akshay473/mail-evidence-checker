@@ -1,6 +1,7 @@
 # Mail evidence report
 
 - File: `phishing-sample.eml`
+- Produced by: mail-evidence 0.1.0
 - File SHA-256: `abcafe66caf931dfd81814fb0450b2f35995ced4f5d6f8284044aa14da782963`
 - Result: **13 indicators found**
 

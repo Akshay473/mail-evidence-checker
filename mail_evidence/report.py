@@ -1,3 +1,4 @@
+from . import __version__
 from .analyze import analyze_eml
 import hashlib
 
@@ -6,6 +7,7 @@ def build_report(raw_bytes, source_name="message.eml", result=None):
     r = result if result is not None else analyze_eml(raw_bytes)
     L = ["# Mail evidence report", ""]
     L.append("- File: `%s`" % source_name)
+    L.append("- Produced by: mail-evidence %s" % __version__)
     L.append("- File SHA-256: `%s`" % hashlib.sha256(raw_bytes).hexdigest())
     L.append("- Result: **%s**" % r["summary"])
     L += ["", "## Headers", ""]

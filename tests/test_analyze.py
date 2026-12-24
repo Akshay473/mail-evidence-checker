@@ -445,5 +445,21 @@ class TestFailOnIndicators(unittest.TestCase):
         self.assertEqual(main([path, "--fail-on-indicators"]), 2)
 
 
+class TestToolVersion(unittest.TestCase):
+    def test_the_report_says_which_version_produced_it(self):
+        from mail_evidence import __version__
+        text = build_report(sample("benign-sample.eml"), "benign-sample.eml")
+        self.assertIn("- Produced by: mail-evidence %s" % __version__, text)
+
+    def test_the_json_carries_the_version(self):
+        import contextlib
+        import io
+        from mail_evidence import __version__
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            main([os.path.join(SAMPLES, "benign-sample.eml"), "--json"])
+        self.assertEqual(json.loads(out.getvalue())["tool"], "mail-evidence %s" % __version__)
+
+
 if __name__ == "__main__":
     unittest.main()
