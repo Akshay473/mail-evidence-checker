@@ -37,6 +37,7 @@ def main(argv=None):
         import hashlib
         result["file"] = source
         result["file_sha256"] = hashlib.sha256(raw).hexdigest()
+        result["tool"] = "mail-evidence %s" % __version__
         print(json.dumps(result, indent=2, sort_keys=True))
         return 1 if (a.fail_on_indicators and result["indicators"]) else 0
     text = build_report(raw, source, result)

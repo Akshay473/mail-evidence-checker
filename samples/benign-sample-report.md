@@ -1,6 +1,7 @@
 # Mail evidence report
 
 - File: `benign-sample.eml`
+- Produced by: mail-evidence 0.1.0
 - File SHA-256: `3828d7c9d09118fdfdb7afb45371da5e9064c4b79f19d3893707e65f618ab5d1`
 - Result: **no indicators found**
 
