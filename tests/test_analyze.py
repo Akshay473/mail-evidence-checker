@@ -461,5 +461,26 @@ class TestToolVersion(unittest.TestCase):
         self.assertEqual(json.loads(out.getvalue())["tool"], "mail-evidence %s" % __version__)
 
 
+class TestBaseHref(unittest.TestCase):
+    def test_a_base_href_is_checked(self):
+        r = analyze_eml(html_mail('<base href="http://192.0.2.10/"><a href="login">Sign in</a>'))
+        self.assertTrue(any(l["text"] == "[base href]" for l in r["links"]))
+        self.assertTrue(any("raw IP address" in i for i in r["indicators"]))
+
+    def test_an_ordinary_base_href_is_listed_without_notes(self):
+        r = analyze_eml(html_mail('<base href="https://example.com/"><a href="/x">x</a>'))
+        base = [l for l in r["links"] if l["text"] == "[base href]"][0]
+        self.assertEqual(base["notes"], [])
+
+    def test_the_report_labels_the_base_href(self):
+        from mail_evidence.report import build_report
+        text = build_report(html_mail('<base href="http://192.0.2.10/">'))
+        self.assertIn("(base href)", text)
+
+    def test_no_base_tag_changes_nothing(self):
+        r = analyze_eml(html_mail('<a href="https://example.com/x">x</a>'))
+        self.assertEqual([l["text"] for l in r["links"]], ["x"])
+
+
 if __name__ == "__main__":
     unittest.main()
