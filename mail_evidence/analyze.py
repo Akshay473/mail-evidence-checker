@@ -46,6 +46,10 @@ class _Links(HTMLParser):
             self.links.append((attrs["action"], "[form action]"))
         elif tag in ("iframe", "frame") and attrs.get("src"):
             self.links.append((attrs["src"], "[frame source]"))
+        elif tag == "base" and attrs.get("href"):
+            # A base href changes where every relative link in the mail points,
+            # so it is worth reporting on its own.
+            self.links.append((attrs["href"], "[base href]"))
         elif tag == "meta" and (attrs.get("http-equiv") or "").lower() == "refresh":
             # <meta http-equiv="refresh" content="0;url=http://..."> redirects the
             # reader without any link they can see.
