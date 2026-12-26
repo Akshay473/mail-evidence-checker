@@ -28,6 +28,12 @@ URL_RE = re.compile(r"https?://[^\s<>\"')]+", re.I)
 BARE_HOST_RE = re.compile(r"\b((?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,})(?:/[^\s<>\"')]*)?" , re.I)
 
 
+# Text-direction control characters have no business in an attachment name.
+# A right-to-left override makes a file display one extension while carrying
+# another: "invoice" + U+202E + "fdp.exe" is shown as "invoiceexe.pdf".
+BIDI_CONTROLS = set("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+
+
 class _Links(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -227,6 +233,12 @@ def analyze_eml(raw_bytes):
                 att["notes"].append("declared as %s but named %s" % (declared, ext))
             if ext in RISKY_EXT:
                 att["notes"].append("risky file type (%s)" % ext)
+            hidden = sorted({ch for ch in fname if ch in BIDI_CONTROLS})
+            if hidden:
+                att["notes"].append(
+                    "filename contains a text-direction character (%s), so it displays "
+                    "differently from how it is stored"
+                    % ", ".join("U+%04X" % ord(ch) for ch in hidden))
             parts = fname.lower().split(".")
             if len(parts) > 2 and "." + parts[-2] in DOC_EXT and "." + parts[-1] in RISKY_EXT:
                 att["notes"].append("double extension")

@@ -482,5 +482,22 @@ class TestBaseHref(unittest.TestCase):
         self.assertEqual([l["text"] for l in r["links"]], ["x"])
 
 
+class TestBidiFilename(unittest.TestCase):
+    def test_a_right_to_left_override_in_the_name_is_flagged(self):
+        r = analyze_eml(attachment_mail("invoice\u202efdp.exe", "application/octet-stream"))
+        a = r["attachments"][0]
+        self.assertTrue(any("text-direction character" in n for n in a["notes"]))
+        self.assertTrue(any("U+202E" in n for n in a["notes"]))
+        self.assertTrue(any("text-direction character" in i for i in r["indicators"]))
+
+    def test_an_ordinary_name_is_not_flagged(self):
+        r = analyze_eml(attachment_mail("report.pdf", "application/pdf"))
+        self.assertFalse(any("text-direction" in n for n in r["attachments"][0]["notes"]))
+
+    def test_the_indicator_names_the_codepoint(self):
+        r = analyze_eml(attachment_mail("a\u202eb.exe", "application/octet-stream"))
+        self.assertTrue(any("U+202E" in i for i in r["indicators"]))
+
+
 if __name__ == "__main__":
     unittest.main()
