@@ -499,5 +499,30 @@ class TestBidiFilename(unittest.TestCase):
         self.assertTrue(any("U+202E" in i for i in r["indicators"]))
 
 
+class TestEveryClickableLink(unittest.TestCase):
+    def test_an_image_map_area_is_collected(self):
+        r = analyze_eml(html_mail('<img src="x.png" usemap="#m"><map name="m">'
+                                  '<area href="http://192.0.2.10/go" alt="go"></map>'))
+        self.assertEqual(len(r["links"]), 1)
+        self.assertEqual(r["links"][0]["url"], "http://192.0.2.10/go")
+        self.assertEqual(r["links"][0]["text"], "[area href]")
+        self.assertTrue(any("raw IP address" in n for n in r["links"][0]["notes"]))
+
+    def test_an_area_without_a_target_is_ignored(self):
+        r = analyze_eml(html_mail('<map name="m"><area alt="go"></map>'))
+        self.assertEqual(r["links"], [])
+
+    def test_a_link_with_no_closing_tag_does_not_swallow_the_next(self):
+        r = analyze_eml(html_mail('<a href="http://192.0.2.10/one">one '
+                                  '<a href="https://example.com/two">two</a>'))
+        self.assertEqual([l["url"] for l in r["links"]],
+                         ["http://192.0.2.10/one", "https://example.com/two"])
+        self.assertEqual([l["text"] for l in r["links"]], ["one", "two"])
+
+    def test_the_report_labels_the_area_link(self):
+        text = build_report(html_mail('<map name="m"><area href="http://192.0.2.10/go"></map>'))
+        self.assertIn("(area href)", text)
+
+
 if __name__ == "__main__":
     unittest.main()

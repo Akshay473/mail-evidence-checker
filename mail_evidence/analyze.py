@@ -41,11 +41,23 @@ class _Links(HTMLParser):
         self._href = None
         self._text = []
 
+    def _flush(self):
+        if self._href is not None:
+            self.links.append((self._href, "".join(self._text).strip()))
+            self._href = None
+            self._text = []
+
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == "a":
+            # A link with no closing tag must not swallow the next one.
+            self._flush()
             self._href = attrs.get("href")
             self._text = []
+        elif tag == "area" and attrs.get("href"):
+            # An image map's clickable region: as invisible in the rendered
+            # mail as a form target, and it is a link all the same.
+            self.links.append((attrs["href"], "[area href]"))
         elif tag == "form" and attrs.get("action"):
             # Where a form posts is a common payload path and is invisible in
             # the rendered mail, so it is checked like a link.
@@ -69,9 +81,8 @@ class _Links(HTMLParser):
             self._text.append(data)
 
     def handle_endtag(self, tag):
-        if tag == "a" and self._href is not None:
-            self.links.append((self._href, "".join(self._text).strip()))
-            self._href = None
+        if tag == "a":
+            self._flush()
 
 
 def domain_of_addr(value):
