@@ -189,6 +189,12 @@ def header_indicators(from_header, reply_to, return_path, prefix=""):
         out.append("%sReply-To domain (%s) differs from From domain (%s)" % (prefix, rt_dom, from_dom))
     if ret_dom and from_dom and ret_dom != from_dom:
         out.append("%sReturn-Path domain (%s) differs from From domain (%s)" % (prefix, ret_dom, from_dom))
+    from_addr = parseaddr(from_header or "")[1]
+    if from_addr and "@" not in from_addr:
+        # A From that is a bare name and not an address: every comparison here
+        # is skipped, and a mail client shows something it cannot reply to.
+        out.append("%sFrom address (%s) has no domain, so it cannot be compared with "
+                   "Reply-To or Return-Path" % (prefix, from_addr))
     name = parseaddr(from_header or "")[0].lower()
     for brand in BRANDS:
         if brand in name and brand not in from_dom:

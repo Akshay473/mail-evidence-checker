@@ -524,5 +524,30 @@ class TestEveryClickableLink(unittest.TestCase):
         self.assertIn("(area href)", text)
 
 
+class TestFromWithoutDomain(unittest.TestCase):
+    def mail(self, from_header):
+        return ("From: " + from_header + "\r\nTo: b@example.org\r\nSubject: s\r\n"
+                "Message-ID: <1@example.com>\r\n"
+                "Authentication-Results: mx; spf=pass; dkim=pass; dmarc=pass\r\n"
+                "Content-Type: text/plain; charset=utf-8\r\n\r\nhi\r\n").encode("utf-8")
+
+    def test_a_bare_name_in_from_is_flagged(self):
+        r = analyze_eml(self.mail("bob"))
+        self.assertTrue(any("has no domain" in i for i in r["indicators"]))
+        self.assertTrue(any("(bob)" in i for i in r["indicators"]))
+
+    def test_a_bare_name_behind_a_display_name_is_flagged(self):
+        r = analyze_eml(self.mail("Akshay <bob>"))
+        self.assertTrue(any("From address (bob) has no domain" in i for i in r["indicators"]))
+
+    def test_an_ordinary_address_is_not_flagged(self):
+        r = analyze_eml(self.mail("a@example.com"))
+        self.assertFalse(any("has no domain" in i for i in r["indicators"]))
+
+    def test_an_empty_from_for_a_bounce_is_not_flagged(self):
+        r = analyze_eml(self.mail("<>"))
+        self.assertFalse(any("has no domain" in i for i in r["indicators"]))
+
+
 if __name__ == "__main__":
     unittest.main()
