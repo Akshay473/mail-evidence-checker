@@ -24,7 +24,7 @@ A file with no mail headers at all - a text note, a PDF, an empty file - is refu
 
 ## What it checks
 
-- Reply-To or Return-Path domain different from the From domain.
+- Reply-To or Return-Path domain different from the From domain. A From header carrying a bare name instead of an address ("From: bob") is flagged too, because every one of those comparisons is skipped when there is no domain to compare, and a mail client shows a sender it cannot reply to.
 - How long the message sat between its first and last server hop, from the `Received` timestamps, and a flag when that is six hours or more. A long gap is not proof of anything, but a phish queued for hours before delivery is common.
 - The same header checks inside a forwarded message: a mail forwarded as an attachment (`message/rfc822`) carries its own From, Reply-To and Return-Path, and those are where the impersonation sits. Those indicators are prefixed "forwarded message:" and the report says how many forwards it looked into.
 - Display name naming a well-known brand (PayPal, Microsoft, Google, Amazon, Apple, bank, Netflix) while the sender domain is different.
@@ -40,7 +40,7 @@ A file with no mail headers at all - a text note, a PDF, an empty file - is refu
 
 ## Tested
 
-`python -m unittest discover -s tests` runs 76 tests on both samples: each indicator type, the attachment hash against an independently computed SHA-256, missing headers, empty input, the CLI exit codes, the committed reports, mail that declares an unusable charset (which used to stop the run with a traceback), bare-domain link text compared against the real target, pressure words matched only as whole words, protocol-relative links checked instead of skipped, a file with no mail headers refused instead of reported, form and frame targets checked like links, the header checks repeated inside a forwarded message, an attachment declared as a program while named as a document, meta-refresh redirects, the first-to-last hop span, data: URI links, the JSON output, the exit code with --fail-on-indicators, the version line in both outputs, base href handling, an attachment name hiding its extension behind a text-direction override, image-map area links, and a link with no closing tag not swallowing the next one. CI is set up for Linux, macOS and Windows with Python 3.10 and 3.12 (see the Actions tab for the current result).
+`python -m unittest discover -s tests` runs 80 tests on both samples: each indicator type, the attachment hash against an independently computed SHA-256, missing headers, empty input, the CLI exit codes, the committed reports, mail that declares an unusable charset (which used to stop the run with a traceback), bare-domain link text compared against the real target, pressure words matched only as whole words, protocol-relative links checked instead of skipped, a file with no mail headers refused instead of reported, form and frame targets checked like links, the header checks repeated inside a forwarded message, an attachment declared as a program while named as a document, meta-refresh redirects, the first-to-last hop span, data: URI links, the JSON output, the exit code with --fail-on-indicators, the version line in both outputs, base href handling, an attachment name hiding its extension behind a text-direction override, image-map area links, a link with no closing tag not swallowing the next one, and a From header with no domain. CI is set up for Linux, macOS and Windows with Python 3.10 and 3.12 (see the Actions tab for the current result).
 
 ## Limits (honest list)
 
