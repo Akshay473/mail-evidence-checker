@@ -38,6 +38,7 @@ class _Links(HTMLParser):
     def __init__(self):
         super().__init__()
         self.links = []  # (href, visible text)
+        self.scripts = []  # src of each <script>, empty for an inline one
         self._href = None
         self._text = []
 
@@ -54,6 +55,10 @@ class _Links(HTMLParser):
             self._flush()
             self._href = attrs.get("href")
             self._text = []
+        elif tag == "script":
+            # A script in a mail body has no purpose in a real message, and a
+            # script src is a remote fetch the reader never sees.
+            self.scripts.append(attrs.get("src") or "")
         elif tag == "area" and attrs.get("href"):
             # An image map's clickable region: as invisible in the rendered
             # mail as a form target, and it is a link all the same.
@@ -288,6 +293,17 @@ def analyze_eml(raw_bytes):
             body_text.append(re.sub(r"<[^>]+>", " ", t))
             p = _Links()
             p.feed(t)
+            if p.scripts:
+                remote = [u for u in p.scripts if u]
+                note = "the HTML body carries %d script tag%s, which a mail never needs" % (
+                    len(p.scripts), "" if len(p.scripts) == 1 else "s")
+                if remote:
+                    note += " (from %s)" % ", ".join(sorted(set(remote)))
+                ind.append(note)
+            for src in p.scripts:
+                if src and src.lower().startswith(("http://", "https://")):
+                    r["links"].append({"url": src, "text": "[script src]",
+                                       "notes": analyze_link(src, "")})
             for href, text in p.links:
                 if not href:
                     continue

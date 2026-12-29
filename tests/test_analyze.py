@@ -549,5 +549,25 @@ class TestFromWithoutDomain(unittest.TestCase):
         self.assertFalse(any("has no domain" in i for i in r["indicators"]))
 
 
+class TestScriptInBody(unittest.TestCase):
+    def test_an_inline_script_is_flagged(self):
+        r = analyze_eml(html_mail('<script>alert(1)</script>'))
+        self.assertTrue(any("carries 1 script tag" in i for i in r["indicators"]))
+
+    def test_a_remote_script_is_listed_and_checked(self):
+        r = analyze_eml(html_mail('<script src="http://192.0.2.10/x.js"></script>'))
+        self.assertEqual([l["url"] for l in r["links"]], ["http://192.0.2.10/x.js"])
+        self.assertEqual(r["links"][0]["text"], "[script src]")
+        self.assertTrue(any("raw IP address" in i for i in r["indicators"]))
+
+    def test_a_body_with_no_script_is_not_flagged(self):
+        r = analyze_eml(html_mail('<p><a href="https://example.com/x">x</a></p>'))
+        self.assertFalse(any("script" in i for i in r["indicators"]))
+
+    def test_the_report_labels_the_script_source(self):
+        text = build_report(html_mail('<script src="http://192.0.2.10/x.js"></script>'))
+        self.assertIn("(script src)", text)
+
+
 if __name__ == "__main__":
     unittest.main()
