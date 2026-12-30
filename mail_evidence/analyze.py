@@ -118,6 +118,25 @@ def parse_auth_results(msg):
     return out
 
 
+def _scripts_in(host):
+    """The writing systems a host name uses, so a mixed one can be named."""
+    names = {}
+    for ch in host:
+        if ord(ch) < 128:
+            names["latin"] = True
+        elif "\u0400" <= ch <= "\u04ff":
+            names["cyrillic"] = True
+        elif "\u0370" <= ch <= "\u03ff":
+            names["greek"] = True
+        elif "\u0590" <= ch <= "\u05ff":
+            names["hebrew"] = True
+        elif "\u0600" <= ch <= "\u06ff":
+            names["arabic"] = True
+        else:
+            names["other"] = True
+    return set(names)
+
+
 def analyze_link(href, text):
     notes = []
     host = host_of_url(href)
@@ -132,6 +151,16 @@ def analyze_link(href, text):
         notes.append("link uses a URL shortener")
     if host.startswith("xn--") or ".xn--" in host:
         notes.append("link host uses punycode (possible look-alike characters)")
+    if any(ord(ch) > 127 for ch in host):
+        # A host written in Unicode rather than punycode: "pаypal.com" with a
+        # Cyrillic а looks identical to the real domain in a rendered mail.
+        scripts = _scripts_in(host)
+        named = sorted(scripts - {"other"})
+        if "latin" in scripts and len(named) > 1:
+            notes.append("link host mixes scripts (%s) and has non-ASCII characters "
+                         "(possible look-alike characters)" % ", ".join(named))
+        else:
+            notes.append("link host has non-ASCII characters (possible look-alike characters)")
     if "@" in href.split("//", 1)[-1].split("/", 1)[0]:
         notes.append("link contains user@host trick")
     if href.lower().startswith("http://"):

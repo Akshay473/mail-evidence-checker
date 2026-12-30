@@ -569,5 +569,24 @@ class TestScriptInBody(unittest.TestCase):
         self.assertIn("(script src)", text)
 
 
+class TestNonAsciiHost(unittest.TestCase):
+    def test_a_cyrillic_lookalike_host_is_flagged(self):
+        notes = analyze_link("https://p\u0430ypal.com/verify", "")
+        self.assertTrue(any("non-ASCII" in n for n in notes))
+        self.assertTrue(any("mixes scripts" in n for n in notes))
+
+    def test_an_ordinary_idn_host_is_flagged_without_claiming_mixing(self):
+        notes = analyze_link("https://\u4f8b\u3048.jp/x", "")
+        self.assertTrue(any("non-ASCII" in n for n in notes))
+        self.assertFalse(any("mixes scripts" in n for n in notes))
+
+    def test_a_plain_ascii_host_is_not_flagged(self):
+        self.assertEqual(analyze_link("https://example.com/x", ""), [])
+
+    def test_the_report_carries_the_indicator(self):
+        r = analyze_eml(html_mail('<a href="https://p\u0430ypal.com/verify">paypal.com</a>'))
+        self.assertTrue(any("non-ASCII" in i for i in r["indicators"]))
+
+
 if __name__ == "__main__":
     unittest.main()
