@@ -588,5 +588,31 @@ class TestNonAsciiHost(unittest.TestCase):
         self.assertTrue(any("non-ASCII" in i for i in r["indicators"]))
 
 
+class TestRemoteImages(unittest.TestCase):
+    def test_a_remote_image_is_listed_and_flagged(self):
+        r = analyze_eml(html_mail('<img src="http://192.0.2.10/p.gif" width="1" height="1">'))
+        self.assertEqual([i["url"] for i in r["images"]], ["http://192.0.2.10/p.gif"])
+        self.assertTrue(any("loads 1 remote image" in i for i in r["indicators"]))
+        self.assertTrue(any("raw IP address" in i for i in r["indicators"]))
+
+    def test_a_protocol_relative_image_is_read_as_http(self):
+        r = analyze_eml(html_mail('<img src="//tracker.example/p.gif">'))
+        self.assertEqual(r["images"][0]["url"], "http://tracker.example/p.gif")
+
+    def test_a_cid_image_is_not_counted_as_remote(self):
+        r = analyze_eml(html_mail('<img src="cid:logo"><img src="http://example.com/logo.png">'))
+        self.assertEqual([i["url"] for i in r["images"]], ["http://example.com/logo.png"])
+
+    def test_a_body_with_no_images_has_none(self):
+        r = analyze_eml(html_mail('<p>plain</p>'))
+        self.assertEqual(r["images"], [])
+        self.assertFalse(any("remote image" in i for i in r["indicators"]))
+
+    def test_the_report_lists_them(self):
+        text = build_report(html_mail('<img src="http://192.0.2.10/p.gif">'))
+        self.assertIn("## Remote images (1)", text)
+        self.assertIn("- http://192.0.2.10/p.gif", text)
+
+
 if __name__ == "__main__":
     unittest.main()

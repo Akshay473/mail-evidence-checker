@@ -25,6 +25,10 @@
 - http://203.0.113.9/login (shown as "https://www.paypal.com/secure")  <- link goes to a raw IP address; link is not HTTPS; visible text shows www.paypal.com but link goes to 203.0.113.9
 - http://bit.ly/3fake (shown as "Click here")  <- link uses a URL shortener; link is not HTTPS
 
+## Remote images (0)
+
+(none)
+
 ## Attachments (1)
 
 - invoice.pdf.exe (application/octet-stream), 12 bytes, SHA-256 `d930a77b4e5a6df96f8be687f754be90fa6da7939406d214814a80393847ce1b`  <- risky file type (.exe); double extension

@@ -39,6 +39,7 @@ class _Links(HTMLParser):
         super().__init__()
         self.links = []  # (href, visible text)
         self.scripts = []  # src of each <script>, empty for an inline one
+        self.images = []  # src of each <img>
         self._href = None
         self._text = []
 
@@ -55,6 +56,10 @@ class _Links(HTMLParser):
             self._flush()
             self._href = attrs.get("href")
             self._text = []
+        elif tag == "img" and attrs.get("src"):
+            # A remote image is fetched the moment the mail is opened, which is
+            # how a tracking pixel learns the mail was read.
+            self.images.append(attrs["src"])
         elif tag == "script":
             # A script in a mail body has no purpose in a real message, and a
             # script src is a remote fetch the reader never sees.
@@ -241,7 +246,7 @@ def header_indicators(from_header, reply_to, return_path, prefix=""):
 def analyze_eml(raw_bytes):
     msg = BytesParser(policy=policy.default).parsebytes(raw_bytes)
     r = {"headers": {}, "auth": {}, "received": [], "links": [], "attachments": [],
-         "indicators": [], "forwarded": 0}
+         "images": [], "indicators": [], "forwarded": 0}
     ind = r["indicators"]
     for h in ("From", "To", "Reply-To", "Return-Path", "Subject", "Date", "Message-ID"):
         r["headers"][h] = str(msg.get(h, "")) if msg.get(h) is not None else ""
@@ -329,6 +334,15 @@ def analyze_eml(raw_bytes):
                 if remote:
                     note += " (from %s)" % ", ".join(sorted(set(remote)))
                 ind.append(note)
+            seen_images = {i["url"] for i in r["images"]}
+            for src in p.images:
+                url = src.strip()
+                if url.startswith("//"):
+                    url = "http:" + url
+                if not url.lower().startswith(("http://", "https://")) or url in seen_images:
+                    continue
+                seen_images.add(url)
+                r["images"].append({"url": url, "host": host_of_url(url)})
             for src in p.scripts:
                 if src and src.lower().startswith(("http://", "https://")):
                     r["links"].append({"url": src, "text": "[script src]",
@@ -356,6 +370,21 @@ def analyze_eml(raw_bytes):
     for l in r["links"]:
         for n in l["notes"]:
             ind.append("link %s: %s" % (l["url"], n))
+    if r["images"]:
+        hosts = sorted({i["host"] for i in r["images"] if i["host"]})
+        ind.append("the body loads %d remote image%s from %s (they are fetched when the "
+                   "mail is opened, which is how a tracking pixel works)"
+                   % (len(r["images"]), "" if len(r["images"]) == 1 else "s",
+                      ", ".join(hosts) or "an unnamed host"))
+        for i in r["images"]:
+            host = i["host"]
+            if not host:
+                continue
+            try:
+                ipaddress.ip_address(host)
+                ind.append("image %s: image comes from a raw IP address" % i["url"])
+            except ValueError:
+                pass
     blob = (r["headers"]["Subject"] + " " + " ".join(body_text)).lower()
     found = [w for w, pattern in URGENT_RE if pattern.search(blob)]
     r["urgent_words"] = found

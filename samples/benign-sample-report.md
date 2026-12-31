@@ -24,6 +24,10 @@
 
 - https://company.example/blog
 
+## Remote images (0)
+
+(none)
+
 ## Attachments (0)
 
 (none)
