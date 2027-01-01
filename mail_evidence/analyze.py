@@ -170,6 +170,14 @@ def analyze_link(href, text):
         notes.append("link contains user@host trick")
     if href.lower().startswith("http://"):
         notes.append("link is not HTTPS")
+    target = urlparse(href).path.rsplit("/", 1)[-1].lower()
+    if "." in target:
+        ext = "." + target.rsplit(".", 1)[1]
+        parts = target.split(".")
+        if len(parts) > 2 and "." + parts[-2] in DOC_EXT and ext in RISKY_EXT:
+            notes.append("link points to a file with a double extension (%s)" % target)
+        elif ext in RISKY_EXT:
+            notes.append("link points to a file with a risky extension (%s)" % ext)
     shown = URL_RE.search(text or "")
     shown_host = host_of_url(shown.group(0)) if shown else ""
     if not shown_host:

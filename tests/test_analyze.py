@@ -614,5 +614,22 @@ class TestRemoteImages(unittest.TestCase):
         self.assertIn("- http://192.0.2.10/p.gif", text)
 
 
+class TestRiskyLinkTarget(unittest.TestCase):
+    def test_a_link_to_a_program_is_flagged(self):
+        self.assertTrue(any("risky extension" in n
+                            for n in analyze_link("https://example.com/setup.exe", "")))
+
+    def test_a_link_with_a_double_extension_is_flagged_as_such(self):
+        notes = analyze_link("https://example.com/invoice.pdf.exe", "")
+        self.assertTrue(any("double extension" in n for n in notes))
+        self.assertFalse(any("risky extension" in n for n in notes))
+
+    def test_an_ordinary_document_link_is_not_flagged(self):
+        self.assertEqual(analyze_link("https://example.com/report.pdf", ""), [])
+
+    def test_a_link_to_a_folder_is_not_flagged(self):
+        self.assertEqual(analyze_link("https://example.com/downloads/", ""), [])
+
+
 if __name__ == "__main__":
     unittest.main()
