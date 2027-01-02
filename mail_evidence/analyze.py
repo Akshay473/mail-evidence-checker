@@ -297,6 +297,16 @@ def analyze_eml(raw_bytes):
                 att["notes"].append("declared as %s but named %s" % (declared, ext))
             if ext in RISKY_EXT:
                 att["notes"].append("risky file type (%s)" % ext)
+            if "/" in fname:
+                # Some clients send the sender's own path, which says where the
+                # file sat on their machine and is not the name of the file.
+                att["notes"].append("attachment name is a full path; the file name is %s"
+                                    % fname.rsplit("/", 1)[-1])
+            elif re.match(r"^[A-Za-z]:", fname):
+                # A Windows path arrives with its separators eaten by the header
+                # parser, so only the drive letter is left to recognise it by.
+                att["notes"].append("attachment name starts with a drive letter, so it is "
+                                    "probably a full path from the sender's machine")
             hidden = sorted({ch for ch in fname if ch in BIDI_CONTROLS})
             if hidden:
                 att["notes"].append(

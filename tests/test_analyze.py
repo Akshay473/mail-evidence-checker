@@ -631,5 +631,32 @@ class TestRiskyLinkTarget(unittest.TestCase):
         self.assertEqual(analyze_link("https://example.com/downloads/", ""), [])
 
 
+class TestAttachmentNameIsAPath(unittest.TestCase):
+    def mail(self, filename):
+        return ("From: a@example.com\r\nTo: b@example.org\r\nSubject: s\r\n"
+                "Message-ID: <1@example.com>\r\n"
+                "Authentication-Results: mx; spf=pass; dkim=pass; dmarc=pass\r\n"
+                "Content-Type: multipart/mixed; boundary=B\r\n\r\n"
+                "--B\r\nContent-Type: text/plain\r\n\r\nhi\r\n"
+                "--B\r\nContent-Type: application/pdf\r\n"
+                "Content-Disposition: attachment; filename=\"" + filename + "\"\r\n"
+                "Content-Transfer-Encoding: base64\r\n\r\nTVqQ\r\n--B--\r\n").encode("utf-8")
+
+    def test_a_windows_path_is_noted(self):
+        bs = chr(92)
+        path = "C:" + bs + "Users" + bs + "bob" + bs + "invoice.pdf"
+        r = analyze_eml(self.mail(path))
+        self.assertTrue(any("drive letter" in n for n in r["attachments"][0]["notes"]))
+
+    def test_a_posix_path_is_noted_with_the_file_name(self):
+        r = analyze_eml(self.mail("/home/bob/invoice.pdf"))
+        self.assertTrue(any("full path" in n and "invoice.pdf" in n
+                            for n in r["attachments"][0]["notes"]))
+
+    def test_a_plain_name_is_not_noted(self):
+        r = analyze_eml(self.mail("invoice.pdf"))
+        self.assertEqual(r["attachments"][0]["notes"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
